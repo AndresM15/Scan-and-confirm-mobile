@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { scanDose } from '@/api/doses';
 import { errorMessage } from '@/api/errors';
 import { useAuth } from '@/auth/auth-context';
 import { Button } from '@/components/button';
 import { ErrorBanner } from '@/components/error-banner';
 import { TextField } from '@/components/text-field';
+import { insertScan } from '@/db/scans';
 import { findTag, normalizeMedicationName, saveTag } from '@/db/tags';
 import {
   cancelTagRead,
@@ -21,6 +21,8 @@ import {
 } from '@/nfc/nfc';
 import type { ScanResultParams } from '@/scan/format';
 import { createScanEvent } from '@/scan/scan-event';
+import { isRetryable, resolveOffline, sendQueuedScan } from '@/scan/submit';
+import { useSync } from '@/scan/sync-context';
 
 // Tags de prueba para el emulador, que no tiene NFC. Solo existen en desarrollo.
 const SIMULATED_TAGS = ['04A224B2C35A80', '04B7719A2C6E81'];
@@ -34,6 +36,7 @@ type Step =
 export default function ScanScreen() {
   const db = useSQLiteContext();
   const { user, token } = useAuth();
+  const { refreshPending } = useSync();
   const [nfc, setNfc] = useState<NfcAvailability | null>(null);
   const [step, setStep] = useState<Step>({ name: 'idle' });
   const [medicationName, setMedicationName] = useState('');
@@ -54,12 +57,16 @@ export default function ScanScreen() {
 
   const send = useCallback(
     async (nfcTagId: string, name: string) => {
-      if (!token) return;
+      if (!user || !token) return;
       setStep({ name: 'sending' });
+      // Primero se guarda en el teléfono: así no se pierde aunque falle el envío
+      const event = createScanEvent(nfcTagId, name);
+      await insertScan(db, user.id, event);
+
+      let params: ScanResultParams;
       try {
-        const result = await scanDose(createScanEvent(nfcTagId, name), token);
-        if (!mounted.current) return;
-        const params: ScanResultParams =
+        const result = await sendQueuedScan(db, event, token);
+        params =
           result.kind === 'saved'
             ? {
                 kind: 'saved',
@@ -71,16 +78,37 @@ export default function ScanScreen() {
                 medicationName: result.warning.medicationName,
                 timestamp: result.warning.lastDoseTimestamp,
               };
-        router.replace({ pathname: '/scan-result', params });
       } catch (err) {
-        // Sin conexión, el escaneo se pierde por ahora; la cola offline llega en la fase 5
-        if (mounted.current) {
-          setError(errorMessage(err));
-          setStep({ name: 'idle' });
+        if (!isRetryable(err)) {
+          if (mounted.current) {
+            setError(errorMessage(err));
+            setStep({ name: 'idle' });
+          }
+          return;
         }
+        // Sin conexión: queda en la cola y se envía cuando vuelva la red
+        const offline = await resolveOffline(db, user.id, event);
+        await refreshPending();
+        params =
+          offline.kind === 'saved'
+            ? {
+                kind: 'saved',
+                medicationName: name,
+                timestamp: event.clientTimestamp,
+                offline: '1',
+              }
+            : {
+                kind: 'duplicate',
+                medicationName: name,
+                timestamp: offline.previous.clientTimestamp,
+                offline: '1',
+              };
+      }
+      if (mounted.current) {
+        router.replace({ pathname: '/scan-result', params });
       }
     },
-    [token],
+    [db, user, token, refreshPending],
   );
 
   const handleTag = useCallback(

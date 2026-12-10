@@ -23,4 +23,6 @@ export type ScanResultParams = {
   medicationName: string;
   // Hora de esta toma (saved) o de la toma anterior (duplicate)
   timestamp: string;
+  // '1' si se guardó sin conexión y aún no llega al backend
+  offline?: '1';
 };

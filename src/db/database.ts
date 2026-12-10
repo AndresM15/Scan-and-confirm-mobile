@@ -13,6 +13,19 @@ const MIGRATIONS: string[] = [
      created_at TEXT NOT NULL,
      PRIMARY KEY (user_id, nfc_tag_id)
    );`,
+  // 2: escaneos hechos en este teléfono; los pendientes forman la cola offline
+  `CREATE TABLE scans (
+     client_event_id TEXT PRIMARY KEY NOT NULL,
+     user_id TEXT NOT NULL,
+     nfc_tag_id TEXT NOT NULL,
+     medication_name TEXT NOT NULL,
+     client_timestamp TEXT NOT NULL,
+     sync_status TEXT NOT NULL DEFAULT 'pending',
+     outcome TEXT,
+     error TEXT
+   );
+   CREATE INDEX scans_user_status ON scans (user_id, sync_status, client_timestamp);
+   CREATE INDEX scans_user_medication ON scans (user_id, medication_name, client_timestamp);`,
 ];
 
 export async function migrate(db: SQLiteDatabase) {

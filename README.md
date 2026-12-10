@@ -25,6 +25,13 @@ Para entrar puedes usar el usuario demo del seed del backend (ver `prisma/seed.t
 
 El emulador no tiene NFC: en modo desarrollo la pantalla "Registrar toma" muestra botones para simular el escaneo de dos tags de prueba. La primera vez que se escanea un tag, la app pide el nombre del medicamento y lo recuerda.
 
+Cada escaneo se guarda primero en el teléfono (SQLite). Si no hay conexión, queda en cola y se envía solo cuando vuelve la red o al abrir la app; el inicio muestra cuántas tomas están pendientes. Para probarlo en el emulador:
+
+```bash
+adb shell svc wifi disable && adb shell svc data disable   # sin conexión
+adb shell svc wifi enable && adb shell svc data enable     # vuelve la conexión
+```
+
 ### Día a día
 
 ```bash
@@ -53,7 +60,7 @@ src/
 ├── components/ # Componentes reutilizables
 ├── db/         # SQLite local (tags conocidos) y sus migraciones
 ├── nfc/        # Lectura de tags NFC
-├── scan/       # Datos de cada escaneo (clientEventId, hora)
+├── scan/       # Escaneo: envío, cola offline y sincronización
 └── config/     # Variables de entorno
 ```
 

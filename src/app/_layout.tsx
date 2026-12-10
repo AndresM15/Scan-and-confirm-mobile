@@ -7,6 +7,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/auth/auth-context';
 import { DATABASE_NAME, migrate } from '@/db/database';
+import { SyncProvider } from '@/scan/sync-context';
 
 function RootNavigator() {
   const { isLoading, isSignedIn } = useAuth();
@@ -39,7 +40,9 @@ export default function RootLayout() {
   return (
     <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
       <AuthProvider>
-        <RootNavigator />
+        <SyncProvider>
+          <RootNavigator />
+        </SyncProvider>
         <StatusBar style="dark" />
       </AuthProvider>
     </SQLiteProvider>
