@@ -9,7 +9,7 @@ Interfaz **DOSIS**: modo oscuro, estilo cyberpunk minimalista, tipografía Inter
 - **Cuenta:** registro (con confirmación de contraseña) e inicio de sesión. La sesión se guarda cifrada en el dispositivo (Keychain / Keystore) y se cierra sola cuando el token vence.
 - **Tus Medicamentos (inicio):** lista los medicamentos con su tag NFC vinculado. En Android, con esta pantalla abierta basta con acercar un tag: si ya está vinculado se registra la toma; si es nuevo, se pide el nombre del medicamento y se registra.
 - **Añadir nuevo medicamento:** lee un tag y lo vincula a un nombre sin registrar toma. Si el tag ya está vinculado, permite registrar la toma desde ahí (es la forma de hacerlo en iPhone).
-- **Resultado:** «¡Dosis Registrada!» con vibración corta, o «Acción Bloqueada» con tres vibraciones si ya se tomó hace menos de 1 minuto (doble toma). La alerta no tiene botón: se sale con «atrás».
+- **Resultado:** «¡Dosis Registrada!» con vibración corta, o «Acción Bloqueada» con tres vibraciones si ya se tomó hace menos de 1 minuto (doble toma). Ambas pantallas tienen «Volver a mis medicamentos».
 - **Sin conexión:** cada escaneo se guarda primero en SQLite. Si no hay red queda en cola, la doble toma se detecta en el teléfono y se envía sola al volver la conexión, sin duplicarse (`clientEventId`).
 - **Historial (icono de perfil):** última toma y tomas del día, incluidas las pendientes de enviar, y cierre de sesión.
 
