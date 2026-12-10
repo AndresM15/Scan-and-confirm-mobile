@@ -15,6 +15,11 @@ const VIBRATION = {
   duplicate: [0, 400, 200, 400, 200, 400],
 };
 
+// Cierra el resultado (y la pantalla de escaneo, si se vino de ahí) y vuelve al inicio
+function goHome() {
+  router.dismissTo('/');
+}
+
 export default function ScanResultScreen() {
   const { kind, medicationName, timestamp, offline } = useLocalSearchParams<ScanResultParams>();
   const duplicate = kind === 'duplicate';
@@ -56,12 +61,16 @@ export default function ScanResultScreen() {
         )}
       </View>
 
-      {/* La alerta de duplicado no lleva botón: se sale con «atrás» */}
-      {!duplicate && (
-        <View className="px-6 pb-4">
+      <View className="gap-3 px-6 pb-4">
+        {!duplicate && (
           <Button title="Ver historial de tomas" onPress={() => router.replace('/history')} />
-        </View>
-      )}
+        )}
+        <Button
+          title="Volver a mis medicamentos"
+          variant={duplicate ? 'primary' : 'secondary'}
+          onPress={goHome}
+        />
+      </View>
     </SafeAreaView>
   );
 }
