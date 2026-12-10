@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# entorno local (usa .env.example como plantilla)
+.env
+

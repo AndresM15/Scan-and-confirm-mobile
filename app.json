@@ -1,13 +1,14 @@
 {
   "expo": {
-    "name": "scan-and-confirm-mobile",
+    "name": "Scan & Confirm",
     "slug": "scan-and-confirm-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "co.edu.autonoma.scanandconfirm"
     },
     "android": {
       "adaptiveIcon": {
@@ -16,14 +17,27 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "co.edu.autonoma.scanandconfirm"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
     },
     "plugins": [
-      "react-native-nfc-manager",
-      "expo-sqlite"
-    ]
+      "expo-router",
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "Scan & Confirm lee el tag NFC de tu medicamento para registrar la toma."
+        }
+      ],
+      "expo-sqlite",
+      "expo-font"
+    ],
+    "scheme": "scanandconfirm",
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

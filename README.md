@@ -1,3 +1,55 @@
+# Scan & Confirm · App móvil
+
+App en Expo (SDK 57) con Expo Router y NativeWind. Registra la toma de un medicamento al escanear su tag NFC y se conecta al [backend](https://github.com/AndresM15/Scan-and-confirm-backend).
+
+## Cómo ejecutarla
+
+### Requisitos
+- Node.js y npm.
+- El backend corriendo (`npm run start:dev` en su repositorio).
+- Un **celular Android con NFC** y depuración USB, o Android Studio con un emulador (el emulador no lee NFC).
+
+> El NFC **no funciona en Expo Go**: hace falta una *development build*. En iPhone además se necesita una cuenta de desarrollador de Apple de pago.
+
+### Primera vez
+
+```bash
+npm install
+cp .env.example .env   # pon en EXPO_PUBLIC_API_URL la IP de tu computador
+npx expo run:android --device
+```
+
+`EXPO_PUBLIC_API_URL` debe usar la IP de tu computador en la red local (macOS: `ipconfig getifaddr en0`), no `localhost`. El celular y el computador deben estar en la misma red Wi-Fi.
+
+La pantalla inicial indica si la app llega al backend.
+
+### Día a día
+
+```bash
+npx expo start
+```
+
+Vuelve a ejecutar `npx expo run:android --device` solo si agregas una librería nativa o cambias `app.json`. Si cambias el `.env`, recarga la app por completo.
+
+### Revisiones antes de un PR
+
+```bash
+npm run typecheck
+npm run lint
+npm run doctor
+```
+
+Instala paquetes siempre con `npx expo install <paquete>`, no con `npm install <paquete>`: así se usan versiones compatibles con el SDK.
+
+## Estructura
+
+```
+src/
+├── app/      # Pantallas (Expo Router): cada archivo es una ruta
+├── api/      # Llamadas al backend
+└── config/   # Variables de entorno
+```
+
 ## Flujo de Trabajo y Ramas 
 
 * **main:** Código estable listo para producción.
