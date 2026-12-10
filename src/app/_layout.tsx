@@ -25,6 +25,7 @@ function RootNavigator() {
       <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="index" />
         <Stack.Screen name="scan" />
+        <Stack.Screen name="scan-result" options={{ gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!isSignedIn}>
         <Stack.Screen name="login" />
