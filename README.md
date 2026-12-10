@@ -58,6 +58,8 @@ src/
 ├── api/        # Cliente HTTP, tipos y llamadas al backend
 ├── auth/       # Sesión (login, registro, token guardado)
 ├── components/ # Componentes reutilizables
+├── home/       # Datos del inicio: última toma y tomas del día
+├── hooks/      # Hooks compartidos
 ├── db/         # SQLite local (tags conocidos) y sus migraciones
 ├── nfc/        # Lectura de tags NFC
 ├── scan/       # Escaneo: envío, cola offline y sincronización

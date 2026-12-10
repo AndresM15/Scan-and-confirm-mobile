@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { AccessibilityInfo, Text, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { useNow } from '@/hooks/use-now';
 import { formatElapsed, formatTime, type ScanResultParams } from '@/scan/format';
 
 // Una vibración corta confirma; tres largas alertan aunque no se mire la pantalla
@@ -86,17 +87,6 @@ export default function ScanResultScreen() {
       </View>
     </SafeAreaView>
   );
-}
-
-// El tiempo transcurrido se actualiza solo mientras la alerta está abierta
-function useNow(intervalMs: number | null) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (intervalMs === null) return;
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
 }
 
 function ResultButton({
