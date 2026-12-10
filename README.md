@@ -4,11 +4,14 @@ App en Expo (SDK 57) con Expo Router y NativeWind. Registra la toma de un medica
 
 ## Qué hace
 
-- **Cuenta:** registro e inicio de sesión. La sesión se guarda cifrada en el dispositivo (Keychain / Keystore) y se cierra sola cuando el token vence.
-- **Escaneo NFC:** lee el identificador del tag. La primera vez pide el nombre del medicamento y lo recuerda para ese usuario.
-- **Confirmación y alerta:** pantalla verde con vibración corta si la toma se registra; pantalla roja con tres vibraciones si ya se tomó hace menos de 1 minuto (doble toma).
+Interfaz **DOSIS**: modo oscuro, estilo cyberpunk minimalista, tipografía Inter e iconos de trazo fino (lucide).
+
+- **Cuenta:** registro (con confirmación de contraseña) e inicio de sesión. La sesión se guarda cifrada en el dispositivo (Keychain / Keystore) y se cierra sola cuando el token vence.
+- **Tus Medicamentos (inicio):** lista los medicamentos con su tag NFC vinculado. En Android, con esta pantalla abierta basta con acercar un tag: si ya está vinculado se registra la toma; si es nuevo, se pide el nombre del medicamento y se registra.
+- **Añadir nuevo medicamento:** lee un tag y lo vincula a un nombre sin registrar toma. Si el tag ya está vinculado, permite registrar la toma desde ahí (es la forma de hacerlo en iPhone).
+- **Resultado:** «¡Dosis Registrada!» con vibración corta, o «Acción Bloqueada» con tres vibraciones si ya se tomó hace menos de 1 minuto (doble toma). La alerta no tiene botón: se sale con «atrás».
 - **Sin conexión:** cada escaneo se guarda primero en SQLite. Si no hay red queda en cola, la doble toma se detecta en el teléfono y se envía sola al volver la conexión, sin duplicarse (`clientEventId`).
-- **Inicio:** última toma y tomas del día por medicamento, incluidas las pendientes de enviar.
+- **Historial (icono de perfil):** última toma y tomas del día, incluidas las pendientes de enviar, y cierre de sesión.
 
 ## Cómo ejecutarla
 
@@ -41,7 +44,7 @@ Vuelve a ejecutar `npx expo run:android --device` solo si agregas una librería 
 
 ### Probar en el emulador
 
-- **NFC:** en modo desarrollo, la pantalla "Registrar toma" muestra botones para simular el escaneo de dos tags de prueba.
+- **NFC:** en modo desarrollo, «Tus Medicamentos» y «Añadir medicamento» muestran botones para simular que se acerca un tag.
 - **Sin conexión:**
 
 ```bash
@@ -84,8 +87,10 @@ src/
 ├── db/         # SQLite local (tags y escaneos) y sus migraciones
 ├── home/       # Datos del inicio: última toma y tomas del día
 ├── hooks/      # Hooks compartidos
+├── medications/ # Lista de medicamentos (tags vinculados)
 ├── nfc/        # Lectura de tags NFC
-└── scan/       # Escaneo: envío, cola offline y sincronización
+├── scan/       # Escaneo: envío, cola offline y sincronización
+└── theme/      # Paleta de colores (también usada por Tailwind)
 ```
 
 Las pruebas están junto al código, en carpetas `__tests__/`.

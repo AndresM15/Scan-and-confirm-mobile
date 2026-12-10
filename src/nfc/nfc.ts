@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import NfcManager, { NfcTech } from 'react-native-nfc-manager';
+import NfcManager, { NfcEvents, NfcTech, type TagEvent } from 'react-native-nfc-manager';
 
 export type NfcAvailability = 'ready' | 'disabled' | 'unsupported';
 
@@ -65,3 +65,19 @@ export async function readTagId(): Promise<string> {
 export function cancelTagRead() {
   return NfcManager.cancelTechnologyRequest().catch(() => undefined);
 }
+
+// Android: mientras la pantalla está abierta, cualquier tag que se acerque se
+// entrega a onTag sin tocar ningún botón. Devuelve la función para dejar de escuchar.
+// En iOS no existe esta lectura pasiva: hay que usar readTagId().
+export function listenForTags(onTag: (nfcTagId: string) => void): () => void {
+  NfcManager.setEventListener(NfcEvents.DiscoverTag, (tag: TagEvent) => {
+    if (tag.id) onTag(tag.id.toUpperCase());
+  });
+  NfcManager.registerTagEvent().catch(() => undefined);
+  return () => {
+    NfcManager.setEventListener(NfcEvents.DiscoverTag, null);
+    NfcManager.unregisterTagEvent().catch(() => undefined);
+  };
+}
+
+export const supportsTagListening = Platform.OS === 'android';

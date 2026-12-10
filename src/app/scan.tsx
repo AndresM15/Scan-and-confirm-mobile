@@ -1,44 +1,50 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Link, Nfc } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { errorMessage } from '@/api/errors';
 import { useAuth } from '@/auth/auth-context';
+import { BackLink } from '@/components/back-link';
+import { BrandHeader } from '@/components/brand-header';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { ErrorBanner } from '@/components/error-banner';
+import { Screen } from '@/components/screen';
+import { ScreenTitle } from '@/components/screen-title';
 import { TextField } from '@/components/text-field';
-import { insertScan } from '@/db/scans';
-import { findTag, normalizeMedicationName, saveTag } from '@/db/tags';
-import {
-  cancelTagRead,
-  getNfcAvailability,
-  NfcReadCancelled,
-  openNfcSettings,
-  readTagId,
-  type NfcAvailability,
-} from '@/nfc/nfc';
-import type { ScanResultParams } from '@/scan/format';
-import { createScanEvent } from '@/scan/scan-event';
-import { isRetryable, resolveOffline, sendQueuedScan } from '@/scan/submit';
+import { findTag, normalizeMedicationName, saveTag, type KnownTag } from '@/db/tags';
+import { cancelTagRead, NfcReadCancelled, openNfcSettings, readTagId } from '@/nfc/nfc';
+import { useNfcAvailability } from '@/nfc/use-nfc-availability';
+import { registerDose } from '@/scan/submit';
 import { useSync } from '@/scan/sync-context';
+import { colors, ICON_STROKE } from '@/theme';
 
 // Tags de prueba para el emulador, que no tiene NFC. Solo existen en desarrollo.
-const SIMULATED_TAGS = ['04A224B2C35A80', '04B7719A2C6E81'];
+const SIMULATED_TAGS = ['04D17A3B9C2E83', '04E5A0C4B1F784'];
 
 type Step =
   | { name: 'idle' }
   | { name: 'reading' }
   | { name: 'naming'; nfcTagId: string }
+  | { name: 'known'; tag: KnownTag }
   | { name: 'sending' };
 
+// add: «Añadir nuevo medicamento» (vincula el tag sin registrar toma)
+// dose: se acercó un tag desconocido en la lista (se vincula y se registra la toma)
+type Mode = 'add' | 'dose';
+
 export default function ScanScreen() {
+  const params = useLocalSearchParams<{ nfcTagId?: string; mode?: Mode }>();
+  const mode: Mode = params.mode === 'dose' ? 'dose' : 'add';
   const db = useSQLiteContext();
   const { user, token } = useAuth();
   const { refreshPending } = useSync();
-  const [nfc, setNfc] = useState<NfcAvailability | null>(null);
-  const [step, setStep] = useState<Step>({ name: 'idle' });
+  const nfc = useNfcAvailability();
+  const [step, setStep] = useState<Step>(
+    params.nfcTagId ? { name: 'naming', nfcTagId: params.nfcTagId } : { name: 'idle' },
+  );
   const [medicationName, setMedicationName] = useState('');
   const [nameError, setNameError] = useState<string>();
   const [error, setError] = useState<string | null>(null);
@@ -46,93 +52,26 @@ export default function ScanScreen() {
 
   useEffect(() => {
     mounted.current = true;
-    getNfcAvailability().then((value) => {
-      if (mounted.current) setNfc(value);
-    });
     return () => {
       mounted.current = false;
       void cancelTagRead();
     };
   }, []);
 
-  const send = useCallback(
-    async (nfcTagId: string, name: string) => {
-      if (!user || !token) return;
-      setStep({ name: 'sending' });
-      // Primero se guarda en el teléfono: así no se pierde aunque falle el envío
-      const event = createScanEvent(nfcTagId, name);
-      await insertScan(db, user.id, event);
-
-      let params: ScanResultParams;
-      try {
-        const result = await sendQueuedScan(db, event, token);
-        params =
-          result.kind === 'saved'
-            ? {
-                kind: 'saved',
-                medicationName: result.dose.medicationName,
-                timestamp: result.dose.timestamp,
-              }
-            : {
-                kind: 'duplicate',
-                medicationName: result.warning.medicationName,
-                timestamp: result.warning.lastDoseTimestamp,
-              };
-      } catch (err) {
-        if (!isRetryable(err)) {
-          if (mounted.current) {
-            setError(errorMessage(err));
-            setStep({ name: 'idle' });
-          }
-          return;
-        }
-        // Sin conexión: queda en la cola y se envía cuando vuelva la red
-        const offline = await resolveOffline(db, user.id, event);
-        await refreshPending();
-        params =
-          offline.kind === 'saved'
-            ? {
-                kind: 'saved',
-                medicationName: name,
-                timestamp: event.clientTimestamp,
-                offline: '1',
-              }
-            : {
-                kind: 'duplicate',
-                medicationName: name,
-                timestamp: offline.previous.clientTimestamp,
-                offline: '1',
-              };
-      }
-      if (mounted.current) {
-        router.replace({ pathname: '/scan-result', params });
-      }
-    },
-    [db, user, token, refreshPending],
-  );
-
-  const handleTag = useCallback(
-    async (nfcTagId: string) => {
-      if (!user) return;
-      const known = await findTag(db, user.id, nfcTagId);
-      if (!mounted.current) return;
-      if (known) {
-        await send(nfcTagId, known.medicationName);
-      } else {
-        setMedicationName('');
-        setNameError(undefined);
-        setStep({ name: 'naming', nfcTagId });
-      }
-    },
-    [db, user, send],
-  );
+  async function handleTag(nfcTagId: string) {
+    if (!user) return;
+    const known = await findTag(db, user.id, nfcTagId);
+    if (!mounted.current) return;
+    setMedicationName('');
+    setNameError(undefined);
+    setStep(known ? { name: 'known', tag: known } : { name: 'naming', nfcTagId });
+  }
 
   async function read() {
     setError(null);
     setStep({ name: 'reading' });
     try {
-      const nfcTagId = await readTagId();
-      await handleTag(nfcTagId);
+      await handleTag(await readTagId());
     } catch (err) {
       if (!mounted.current) return;
       if (!(err instanceof NfcReadCancelled)) setError(errorMessage(err));
@@ -140,55 +79,82 @@ export default function ScanScreen() {
     }
   }
 
-  async function simulate(nfcTagId: string) {
-    setError(null);
-    await handleTag(nfcTagId);
+  async function takeDose(tag: KnownTag) {
+    if (!user || !token) return;
+    setStep({ name: 'sending' });
+    try {
+      const result = await registerDose(db, user.id, token, tag.nfcTagId, tag.medicationName);
+      await refreshPending();
+      if (mounted.current) router.replace({ pathname: '/scan-result', params: result });
+    } catch (err) {
+      if (!mounted.current) return;
+      setError(errorMessage(err));
+      setStep({ name: 'known', tag });
+    }
   }
 
-  async function confirmName(nfcTagId: string) {
+  async function saveMedication(nfcTagId: string) {
     const name = normalizeMedicationName(medicationName);
     if (!name) {
       setNameError('Escribe el nombre del medicamento.');
       return;
     }
     if (!user) return;
-    await saveTag(db, user.id, { nfcTagId, medicationName: name });
-    await send(nfcTagId, name);
-  }
-
-  function reset() {
-    setError(null);
-    setStep({ name: 'idle' });
+    const tag = { nfcTagId, medicationName: name };
+    await saveTag(db, user.id, tag);
+    if (mode === 'dose') {
+      await takeDose(tag);
+    } else if (mounted.current) {
+      router.back();
+    }
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-50">
-      <ScrollView
-        contentContainerClassName="flex-grow justify-center gap-6 px-6 py-10"
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text className="text-3xl font-bold text-slate-900">Registrar toma</Text>
+    <Screen keyboard>
+      <BrandHeader />
+      <BackLink />
+
+      <View className="gap-[26px] pt-4">
+        <ScreenTitle
+          title={mode === 'dose' ? 'Nuevo medicamento' : 'Añadir medicamento'}
+          description={
+            mode === 'dose'
+              ? 'Es la primera vez que acercas este tag. Ponle nombre y registramos la toma.'
+              : 'Acerca el tag NFC del envase para vincularlo a un medicamento.'
+          }
+        />
 
         <ErrorBanner message={error} />
 
         {step.name === 'idle' && (
           <View className="gap-4">
-            <NfcStatus availability={nfc} />
+            <Card className="items-center gap-4 py-8">
+              <View className="h-20 w-20 items-center justify-center rounded-full border border-cyan/[0.22] bg-bg">
+                <Nfc size={34} color={colors.cyan} strokeWidth={ICON_STROKE} />
+              </View>
+              <Text className="text-center font-inter text-sm leading-5 text-muted">
+                {nfc === 'unsupported'
+                  ? 'Este dispositivo no tiene NFC.'
+                  : nfc === 'disabled'
+                    ? 'El NFC está apagado. Actívalo para leer el tag.'
+                    : 'Toca «Escanear tag» y acerca la parte trasera del teléfono al tag.'}
+              </Text>
+            </Card>
             {nfc === 'ready' && <Button title="Escanear tag" onPress={read} />}
             {nfc === 'disabled' && (
               <Button title="Activar NFC" onPress={() => void openNfcSettings()} />
             )}
             {__DEV__ && (
-              <View className="gap-3 rounded-xl border border-dashed border-slate-300 p-4">
-                <Text className="text-sm text-slate-500">
-                  Modo desarrollo: simula un escaneo sin NFC.
+              <View className="gap-3 rounded-2xl border border-dashed border-field p-4">
+                <Text className="font-inter text-xs leading-[18px] text-placeholder">
+                  Modo desarrollo: simula un tag nuevo (el emulador no tiene NFC).
                 </Text>
                 {SIMULATED_TAGS.map((tagId) => (
                   <Button
                     key={tagId}
                     title={`Simular tag ${tagId}`}
                     variant="secondary"
-                    onPress={() => void simulate(tagId)}
+                    onPress={() => void handleTag(tagId)}
                   />
                 ))}
               </View>
@@ -197,65 +163,76 @@ export default function ScanScreen() {
         )}
 
         {step.name === 'reading' && (
-          <View className="items-center gap-4">
-            <ActivityIndicator size="large" />
-            <Text className="text-center text-base text-slate-600">
+          <Card className="items-center gap-4 py-8">
+            <ActivityIndicator size="large" color={colors.cyan} />
+            <Text className="text-center font-inter text-sm leading-5 text-muted">
               Acerca el teléfono al tag del medicamento.
             </Text>
-            <Button
-              title="Cancelar"
-              variant="secondary"
-              onPress={() => void cancelTagRead()}
-            />
-          </View>
+            <View className="self-stretch">
+              <Button title="Cancelar" variant="secondary" onPress={() => void cancelTagRead()} />
+            </View>
+          </Card>
         )}
 
         {step.name === 'naming' && (
-          <View className="gap-4">
-            <Text className="text-base text-slate-600">
-              Es la primera vez que escaneas este tag. ¿Qué medicamento tiene?
-            </Text>
+          <Card className="gap-3.5">
+            <TagLine nfcTagId={step.nfcTagId} />
             <TextField
-              label="Medicamento"
+              label="Nombre del medicamento"
               value={medicationName}
               onChangeText={(value) => {
                 setMedicationName(value);
                 setNameError(undefined);
               }}
               error={nameError}
-              placeholder="Ej: Ibuprofeno 400 mg"
+              placeholder="Ej: Losartán (50mg)"
               autoFocus
-              onSubmitEditing={() => void confirmName(step.nfcTagId)}
+              onSubmitEditing={() => void saveMedication(step.nfcTagId)}
             />
-            <Button
-              title="Guardar y registrar toma"
-              onPress={() => void confirmName(step.nfcTagId)}
-            />
-            <Button title="Cancelar" variant="secondary" onPress={reset} />
-          </View>
+            <View className="gap-3 pt-1.5">
+              <Button
+                title={mode === 'dose' ? 'Guardar y registrar toma' : 'Guardar medicamento'}
+                onPress={() => void saveMedication(step.nfcTagId)}
+              />
+              <Button title="Cancelar" variant="secondary" onPress={() => router.back()} />
+            </View>
+          </Card>
+        )}
+
+        {step.name === 'known' && (
+          <Card className="gap-3.5">
+            <TagLine nfcTagId={step.tag.nfcTagId} />
+            <Text className="font-inter text-sm leading-5 text-muted">
+              Este tag ya está vinculado a{' '}
+              <Text className="font-inter-semibold text-white">{step.tag.medicationName}</Text>.
+            </Text>
+            <View className="gap-3 pt-1.5">
+              <Button title="Registrar toma ahora" onPress={() => void takeDose(step.tag)} />
+              <Button
+                title="Escanear otro tag"
+                variant="secondary"
+                onPress={() => setStep({ name: 'idle' })}
+              />
+            </View>
+          </Card>
         )}
 
         {step.name === 'sending' && (
-          <View className="items-center gap-4">
-            <ActivityIndicator size="large" />
-            <Text className="text-base text-slate-600">Registrando la toma…</Text>
+          <View className="items-center gap-4 pt-8">
+            <ActivityIndicator size="large" color={colors.cyan} />
+            <Text className="font-inter text-sm text-muted">Registrando la toma…</Text>
           </View>
         )}
-
-
-        <Button title="Volver" variant="secondary" onPress={() => router.back()} />
-      </ScrollView>
-    </SafeAreaView>
+      </View>
+    </Screen>
   );
 }
 
-function NfcStatus({ availability }: { availability: NfcAvailability | null }) {
-  if (availability === null) return <ActivityIndicator />;
-  const text = {
-    ready: 'NFC listo. Toca el botón y acerca el tag.',
-    disabled: 'El NFC está apagado. Actívalo para escanear.',
-    unsupported: 'Este dispositivo no tiene NFC.',
-  }[availability];
-  return <Text className="text-base text-slate-600">{text}</Text>;
+function TagLine({ nfcTagId }: { nfcTagId: string }) {
+  return (
+    <View className="flex-row items-center gap-1.5">
+      <Link size={12} color={colors.cyan} strokeWidth={ICON_STROKE} />
+      <Text className="font-inter text-xs leading-[18px] text-cyan">Tag NFC: {nfcTagId}</Text>
+    </View>
+  );
 }
-

@@ -1,5 +1,7 @@
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 
+import { colors } from '@/theme';
+
 interface TextFieldProps extends TextInputProps {
   label: string;
   error?: string;
@@ -7,17 +9,21 @@ interface TextFieldProps extends TextInputProps {
 
 export function TextField({ label, error, ...input }: TextFieldProps) {
   return (
-    <View className="gap-1.5">
-      <Text className="font-medium text-slate-700">{label}</Text>
+    <View className="gap-2">
+      <Text className="font-inter-semibold text-sm leading-[18px] text-white">{label}</Text>
       <TextInput
-        className={`rounded-xl border bg-white px-4 py-3 text-base text-slate-900 ${
-          error ? 'border-red-500' : 'border-slate-300'
+        className={`h-12 rounded-xl border bg-bg px-3.5 font-inter text-sm text-white ${
+          error ? 'border-danger' : 'border-field'
         }`}
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor={colors.placeholder}
+        selectionColor={colors.cyan}
+        cursorColor={colors.cyan}
         accessibilityLabel={label}
         {...input}
       />
-      {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
+      {error ? (
+        <Text className="font-inter text-[13px] leading-[18px] text-danger">{error}</Text>
+      ) : null}
     </View>
   );
 }

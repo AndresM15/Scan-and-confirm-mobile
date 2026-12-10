@@ -1,4 +1,8 @@
-import { validateEmail, validatePassword } from '../validation';
+import {
+  validateEmail,
+  validatePassword,
+  validatePasswordConfirmation,
+} from '../validation';
 
 describe('validateEmail', () => {
   it.each(['demo@scan-and-confirm.test', '  ana@correo.co  '])('acepta %s', (email) => {
@@ -24,5 +28,21 @@ describe('validatePassword', () => {
       'La contraseña debe tener al menos 8 caracteres.',
     );
     expect(validatePassword('12345678')).toBeUndefined();
+  });
+});
+
+describe('validatePasswordConfirmation', () => {
+  it('pide repetir la contraseña', () => {
+    expect(validatePasswordConfirmation('Segura123', '')).toBe('Repite tu contraseña.');
+  });
+
+  it('avisa si no coinciden', () => {
+    expect(validatePasswordConfirmation('Segura123', 'Segura124')).toBe(
+      'Las contraseñas no coinciden.',
+    );
+  });
+
+  it('acepta cuando coinciden', () => {
+    expect(validatePasswordConfirmation('Segura123', 'Segura123')).toBeUndefined();
   });
 });
