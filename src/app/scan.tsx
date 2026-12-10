@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { scanDose, type ScanResult } from '@/api/doses';
+import { scanDose } from '@/api/doses';
 import { errorMessage } from '@/api/errors';
 import { useAuth } from '@/auth/auth-context';
 import { Button } from '@/components/button';
@@ -19,6 +19,7 @@ import {
   readTagId,
   type NfcAvailability,
 } from '@/nfc/nfc';
+import type { ScanResultParams } from '@/scan/format';
 import { createScanEvent } from '@/scan/scan-event';
 
 // Tags de prueba para el emulador, que no tiene NFC. Solo existen en desarrollo.
@@ -28,8 +29,7 @@ type Step =
   | { name: 'idle' }
   | { name: 'reading' }
   | { name: 'naming'; nfcTagId: string }
-  | { name: 'sending' }
-  | { name: 'done'; result: ScanResult };
+  | { name: 'sending' };
 
 export default function ScanScreen() {
   const db = useSQLiteContext();
@@ -58,7 +58,20 @@ export default function ScanScreen() {
       setStep({ name: 'sending' });
       try {
         const result = await scanDose(createScanEvent(nfcTagId, name), token);
-        if (mounted.current) setStep({ name: 'done', result });
+        if (!mounted.current) return;
+        const params: ScanResultParams =
+          result.kind === 'saved'
+            ? {
+                kind: 'saved',
+                medicationName: result.dose.medicationName,
+                timestamp: result.dose.timestamp,
+              }
+            : {
+                kind: 'duplicate',
+                medicationName: result.warning.medicationName,
+                timestamp: result.warning.lastDoseTimestamp,
+              };
+        router.replace({ pathname: '/scan-result', params });
       } catch (err) {
         // Sin conexión, el escaneo se pierde por ahora; la cola offline llega en la fase 5
         if (mounted.current) {
@@ -201,12 +214,6 @@ export default function ScanScreen() {
           </View>
         )}
 
-        {step.name === 'done' && (
-          <View className="gap-4">
-            <ScanOutcome result={step.result} />
-            <Button title="Escanear otro" variant="secondary" onPress={reset} />
-          </View>
-        )}
 
         <Button title="Volver" variant="secondary" onPress={() => router.back()} />
       </ScrollView>
@@ -224,28 +231,3 @@ function NfcStatus({ availability }: { availability: NfcAvailability | null }) {
   return <Text className="text-base text-slate-600">{text}</Text>;
 }
 
-// Resultado básico; las pantallas de confirmación y alerta llegan en la fase 4
-function ScanOutcome({ result }: { result: ScanResult }) {
-  const time = (iso: string) =>
-    new Date(iso).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-
-  if (result.kind === 'saved') {
-    return (
-      <View className="gap-1 rounded-xl border border-green-200 bg-green-50 p-4">
-        <Text className="text-lg font-semibold text-green-800">Toma registrada</Text>
-        <Text className="text-green-800">
-          {result.dose.medicationName} a las {time(result.dose.timestamp)}
-        </Text>
-      </View>
-    );
-  }
-  return (
-    <View
-      accessibilityRole="alert"
-      className="gap-1 rounded-xl border border-red-300 bg-red-50 p-4"
-    >
-      <Text className="text-lg font-semibold text-red-800">Posible doble toma</Text>
-      <Text className="text-red-800">{result.warning.message}</Text>
-    </View>
-  );
-}
