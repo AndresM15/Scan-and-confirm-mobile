@@ -1,6 +1,14 @@
 # Scan & Confirm · App móvil
 
-App en Expo (SDK 57) con Expo Router y NativeWind. Registra la toma de un medicamento al escanear su tag NFC y se conecta al [backend](https://github.com/AndresM15/Scan-and-confirm-backend).
+App en Expo (SDK 57) con Expo Router y NativeWind. Registra la toma de un medicamento al escanear su tag NFC, avisa si se intenta tomar dos veces y funciona sin conexión. Se conecta al [backend](https://github.com/AndresM15/Scan-and-confirm-backend).
+
+## Qué hace
+
+- **Cuenta:** registro e inicio de sesión. La sesión se guarda cifrada en el dispositivo (Keychain / Keystore) y se cierra sola cuando el token vence.
+- **Escaneo NFC:** lee el identificador del tag. La primera vez pide el nombre del medicamento y lo recuerda para ese usuario.
+- **Confirmación y alerta:** pantalla verde con vibración corta si la toma se registra; pantalla roja con tres vibraciones si ya se tomó hace menos de 1 minuto (doble toma).
+- **Sin conexión:** cada escaneo se guarda primero en SQLite. Si no hay red queda en cola, la doble toma se detecta en el teléfono y se envía sola al volver la conexión, sin duplicarse (`clientEventId`).
+- **Inicio:** última toma y tomas del día por medicamento, incluidas las pendientes de enviar.
 
 ## Cómo ejecutarla
 
@@ -21,16 +29,7 @@ npx expo run:android --device
 
 `EXPO_PUBLIC_API_URL` debe usar la IP de tu computador en la red local (macOS: `ipconfig getifaddr en0`), no `localhost`. El celular y el computador deben estar en la misma red Wi-Fi.
 
-Para entrar puedes usar el usuario demo del seed del backend (ver `prisma/seed.ts`) o crear una cuenta desde la app. La sesión se guarda cifrada en el dispositivo y se cierra sola cuando el token vence.
-
-El emulador no tiene NFC: en modo desarrollo la pantalla "Registrar toma" muestra botones para simular el escaneo de dos tags de prueba. La primera vez que se escanea un tag, la app pide el nombre del medicamento y lo recuerda.
-
-Cada escaneo se guarda primero en el teléfono (SQLite). Si no hay conexión, queda en cola y se envía solo cuando vuelve la red o al abrir la app; el inicio muestra cuántas tomas están pendientes. Para probarlo en el emulador:
-
-```bash
-adb shell svc wifi disable && adb shell svc data disable   # sin conexión
-adb shell svc wifi enable && adb shell svc data enable     # vuelve la conexión
-```
+Para entrar puedes usar el usuario demo del seed del backend (ver `prisma/seed.ts`) o crear una cuenta desde la app.
 
 ### Día a día
 
@@ -40,13 +39,36 @@ npx expo start
 
 Vuelve a ejecutar `npx expo run:android --device` solo si agregas una librería nativa o cambias `app.json`. Si cambias el `.env`, recarga la app por completo.
 
-### Revisiones antes de un PR
+### Probar en el emulador
+
+- **NFC:** en modo desarrollo, la pantalla "Registrar toma" muestra botones para simular el escaneo de dos tags de prueba.
+- **Sin conexión:**
 
 ```bash
-npm run typecheck
-npm run lint
-npm run doctor
+adb shell svc wifi disable && adb shell svc data disable   # sin conexión
+adb shell svc wifi enable && adb shell svc data enable     # vuelve la conexión
 ```
+
+### Si la app no muestra tus cambios
+
+Metro a veces deja de detectar cambios (sobre todo sin [Watchman](https://facebook.github.io/watchman/): `brew install watchman`). Reinícialo limpiando la caché:
+
+```bash
+npx expo start --clear
+```
+
+## Pruebas y revisiones
+
+```bash
+npm test             # pruebas unitarias (Jest)
+npm run typecheck    # tipos (TypeScript)
+npm run lint         # ESLint
+npm run doctor       # compatibilidad de dependencias con el SDK
+```
+
+Las pruebas cubren la lógica que no depende del teléfono: el cliente HTTP y sus errores (incluido el 409 de doble toma), qué fallos se reintentan, la unión de datos del backend con las tomas pendientes, el formato de horas y las validaciones del login.
+
+El CI de GitHub Actions (`.github/workflows/ci.yml`) corre tipos, lint y pruebas en cada PR hacia `QA`.
 
 Instala paquetes siempre con `npx expo install <paquete>`, no con `npm install <paquete>`: así se usan versiones compatibles con el SDK.
 
@@ -58,13 +80,15 @@ src/
 ├── api/        # Cliente HTTP, tipos y llamadas al backend
 ├── auth/       # Sesión (login, registro, token guardado)
 ├── components/ # Componentes reutilizables
+├── config/     # Variables de entorno
+├── db/         # SQLite local (tags y escaneos) y sus migraciones
 ├── home/       # Datos del inicio: última toma y tomas del día
 ├── hooks/      # Hooks compartidos
-├── db/         # SQLite local (tags conocidos) y sus migraciones
 ├── nfc/        # Lectura de tags NFC
-├── scan/       # Escaneo: envío, cola offline y sincronización
-└── config/     # Variables de entorno
+└── scan/       # Escaneo: envío, cola offline y sincronización
 ```
+
+Las pruebas están junto al código, en carpetas `__tests__/`.
 
 ## Flujo de Trabajo y Ramas 
 
