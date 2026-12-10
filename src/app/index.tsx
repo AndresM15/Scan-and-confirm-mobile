@@ -1,67 +1,86 @@
 import { useNetInfo } from '@react-native-community/netinfo';
-import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useFocusEffect } from 'expo-router';
+import { CloudUpload, Nfc, User, WifiOff } from 'lucide-react-native';
+import { useCallback } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { useAuth } from '@/auth/auth-context';
+import { BrandHeader } from '@/components/brand-header';
 import { Button } from '@/components/button';
-import { useNow } from '@/hooks/use-now';
 import { ErrorBanner } from '@/components/error-banner';
-import type { HomeData, HomeMedication } from '@/home/home-data';
-import { useHomeData } from '@/home/use-home-data';
-import { formatElapsed, formatTime } from '@/scan/format';
+import { MedicationCard } from '@/components/medication-card';
+import { Screen } from '@/components/screen';
+import { StatusCard } from '@/components/status-card';
+import { useMedications } from '@/medications/use-medications';
+import { listenForTags, openNfcSettings, supportsTagListening } from '@/nfc/nfc';
+import { useNfcAvailability } from '@/nfc/use-nfc-availability';
+import { useDoseScanner } from '@/scan/use-dose-scanner';
 import { useSync } from '@/scan/sync-context';
+import { colors, ICON_STROKE } from '@/theme';
 
-const NOT_LOADED =
-  'No se pudo cargar tu historial. Desliza hacia abajo para reintentar.';
+// Tags de prueba para el emulador, que no tiene NFC. Solo existen en desarrollo.
+const SIMULATED_TAGS = ['04A224B2C35A80', '04B7719A2C6E81', '04C9F1D2E3A482'];
 
-export default function HomeScreen() {
-  const { user, signOut } = useAuth();
+export default function MedicationsScreen() {
+  const medications = useMedications();
+  const nfc = useNfcAvailability();
+  const { handleTag, busy, error } = useDoseScanner();
   const { pendingCount, isSyncing, syncNow } = useSync();
   const { isConnected } = useNetInfo();
-  const { data, error, refreshing, reload } = useHomeData();
   const offline = isConnected === false;
 
+  // Android: mientras esta pantalla está abierta, acercar un tag registra la toma
+  useFocusEffect(
+    useCallback(() => {
+      if (nfc !== 'ready' || !supportsTagListening) return;
+      return listenForTags((nfcTagId) => void handleTag(nfcTagId));
+    }, [nfc, handleTag]),
+  );
+
   return (
-    <SafeAreaView className="flex-1 bg-slate-50">
-      <ScrollView
-        contentContainerClassName="gap-5 px-6 pb-10 pt-6"
-        refreshControl={
-          <RefreshControl refreshing={refreshing && data !== null} onRefresh={reload} />
-        }
-      >
-        <View className="flex-row items-start justify-between">
-          <View className="flex-1 gap-0.5">
-            <Text className="text-base text-slate-500">Hola,</Text>
-            <Text className="text-2xl font-bold text-slate-900">
-              {user?.name ?? user?.email}
-            </Text>
-          </View>
-          <Pressable
-            onPress={signOut}
-            accessibilityRole="button"
-            className="rounded-lg px-3 py-2 active:bg-slate-200"
-          >
-            <Text className="font-medium text-slate-600">Cerrar sesión</Text>
-          </Pressable>
-        </View>
+    <Screen
+      footer={
+        <Button title="+ Añadir nuevo medicamento" onPress={() => router.push('/scan')} />
+      }
+    >
+      <BrandHeader />
+
+      <View className="flex-row items-center justify-between pt-4">
+        <Text
+          accessibilityRole="header"
+          className="font-inter-bold text-[28px] leading-[34px] tracking-[-1px] text-white"
+        >
+          Tus Medicamentos
+        </Text>
+        <Pressable
+          onPress={() => router.push('/history')}
+          accessibilityRole="button"
+          accessibilityLabel="Perfil e historial de tomas"
+          hitSlop={12}
+          className="rounded-full p-1 active:bg-cyan/10"
+        >
+          <User size={24} color={colors.cyan} strokeWidth={ICON_STROKE} />
+        </Pressable>
+      </View>
+
+      <View className="gap-4 pt-7">
+        <ErrorBanner message={error} />
 
         {offline && (
-          <View className="rounded-xl bg-slate-800 px-4 py-3">
-            <Text className="text-white">
-              Sin conexión. Puedes seguir registrando tomas: se enviarán al volver la red.
-            </Text>
-          </View>
+          <StatusCard
+            icon={WifiOff}
+            text="Sin conexión. Puedes seguir registrando tomas: se enviarán al volver la red."
+          />
         )}
-        {!offline && error && <ErrorBanner message={error} />}
 
         {pendingCount > 0 && (
-          <View className="gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
-            <Text className="text-amber-900">
-              {pendingCount === 1
+          <StatusCard
+            icon={CloudUpload}
+            text={
+              pendingCount === 1
                 ? '1 toma guardada sin conexión, pendiente de enviar.'
-                : `${pendingCount} tomas guardadas sin conexión, pendientes de enviar.`}
-            </Text>
+                : `${pendingCount} tomas guardadas sin conexión, pendientes de enviar.`
+            }
+          >
             {!offline && (
               <Button
                 title="Enviar ahora"
@@ -70,105 +89,85 @@ export default function HomeScreen() {
                 onPress={() => void syncNow()}
               />
             )}
-          </View>
+          </StatusCard>
         )}
 
-        <Button title="Registrar toma" onPress={() => router.push('/scan')} />
+        <NfcHint availability={nfc} hasMedications={(medications?.length ?? 0) > 0} />
 
-        {data === null ? (
-          <ActivityIndicator className="mt-6" />
+        {medications === null ? (
+          <ActivityIndicator color={colors.cyan} />
         ) : (
-          <>
-            <LastDoseCard last={data.last} serverLoaded={data.serverLoaded} />
-            <TodayList today={data.today} serverLoaded={data.serverLoaded} />
-          </>
+          medications.map((medication, index) => (
+            <MedicationCard
+              key={medication.nfcTagId}
+              name={medication.medicationName}
+              nfcTagId={medication.nfcTagId}
+              icon={index % 2 === 0 ? 'bottle' : 'blister'}
+            />
+          ))
         )}
-      </ScrollView>
-    </SafeAreaView>
-  );
-}
 
-function LastDoseCard({
-  last,
-  serverLoaded,
-}: {
-  last: HomeData['last'];
-  serverLoaded: boolean;
-}) {
-  const now = useNow(30000);
-  return (
-    <View className="gap-1 rounded-2xl bg-white p-5 shadow-sm">
-      <Text className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-        Última toma
-      </Text>
-      {last ? (
-        <>
-          <Text className="text-2xl font-bold text-slate-900">{last.medicationName}</Text>
-          <Text className="text-base text-slate-600">
-            {`${formatTime(last.timestamp)} · ${formatElapsed(last.timestamp, now)}${
-              last.pending ? ' · pendiente de enviar' : ''
-            }`}
-          </Text>
-        </>
-      ) : (
-        <Text className="text-base text-slate-600">
-          {serverLoaded
-            ? 'Todavía no has registrado tomas. Escanea el tag de tu medicamento para empezar.'
-            : NOT_LOADED}
-        </Text>
-      )}
-    </View>
-  );
-}
-
-function TodayList({
-  today,
-  serverLoaded,
-}: {
-  today: HomeMedication[];
-  serverLoaded: boolean;
-}) {
-  return (
-    <View className="gap-3">
-      <Text className="text-lg font-bold text-slate-900">Hoy</Text>
-      {today.length === 0 ? (
-        <Text className="text-base text-slate-500">
-          {serverLoaded ? 'Aún no hay tomas registradas hoy.' : NOT_LOADED}
-        </Text>
-      ) : (
-        today.map((medication) => (
-          <View
-            key={medication.medicationName}
-            className="gap-2 rounded-2xl bg-white p-4 shadow-sm"
-          >
-            <View className="flex-row items-center justify-between">
-              <Text className="flex-1 text-base font-semibold text-slate-900">
-                {medication.medicationName}
-              </Text>
-              <Text className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">
-                {medication.doses.length === 1 ? '1 toma' : `${medication.doses.length} tomas`}
-              </Text>
-            </View>
-            <View className="flex-row flex-wrap gap-2">
-              {medication.doses.map((dose) => (
-                // La key cambia al enviarse: así se vuelve a crear y no queda en blanco
-                <Text
-                  key={`${dose.timestamp}-${dose.pending ? 'pendiente' : 'enviada'}`}
-                  className={`rounded-lg px-2.5 py-1 text-sm ${
-                    dose.pending
-                      ? 'border border-dashed border-amber-400 bg-amber-50 text-amber-900'
-                      : 'bg-green-50 text-green-800'
-                  }`}
-                >
-                  {dose.pending
-                    ? `${formatTime(dose.timestamp)} · pendiente`
-                    : formatTime(dose.timestamp)}
-                </Text>
-              ))}
-            </View>
+        {__DEV__ && (
+          <View className="gap-3 rounded-2xl border border-dashed border-field p-4">
+            <Text className="font-inter text-xs leading-[18px] text-placeholder">
+              Modo desarrollo: simula acercar un tag (el emulador no tiene NFC).
+            </Text>
+            {SIMULATED_TAGS.map((tagId) => (
+              <Button
+                key={tagId}
+                title={`Simular tag ${tagId}`}
+                variant="secondary"
+                onPress={() => void handleTag(tagId)}
+              />
+            ))}
           </View>
-        ))
+        )}
+      </View>
+
+      {busy && (
+        <View className="absolute inset-0 items-center justify-center gap-4 bg-bg/90">
+          <ActivityIndicator size="large" color={colors.cyan} />
+          <Text className="font-inter text-sm text-muted">Registrando la toma…</Text>
+        </View>
       )}
-    </View>
+    </Screen>
+  );
+}
+
+function NfcHint({
+  availability,
+  hasMedications,
+}: {
+  availability: ReturnType<typeof useNfcAvailability>;
+  hasMedications: boolean;
+}) {
+  if (availability === null) return null;
+  if (availability === 'unsupported') {
+    return <StatusCard icon={Nfc} text="Este dispositivo no tiene NFC: no podrá leer los tags." />;
+  }
+  if (availability === 'disabled') {
+    return (
+      <StatusCard icon={Nfc} text="El NFC está apagado. Actívalo para registrar tus tomas.">
+        <Button title="Activar NFC" variant="secondary" onPress={() => void openNfcSettings()} />
+      </StatusCard>
+    );
+  }
+  if (!hasMedications) {
+    return (
+      <StatusCard
+        icon={Nfc}
+        text="Aún no tienes medicamentos. Toca «Añadir nuevo medicamento» y acerca el tag de su envase."
+      />
+    );
+  }
+  return (
+    <StatusCard
+      icon={Nfc}
+      text={
+        supportsTagListening
+          ? 'Acerca el teléfono al tag de un medicamento para registrar la toma.'
+          : 'Toca «Añadir nuevo medicamento» y acerca el tag para registrar la toma.'
+      }
+    />
   );
 }

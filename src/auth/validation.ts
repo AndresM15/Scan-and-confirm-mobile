@@ -13,3 +13,11 @@ export function validatePassword(password: string): string | undefined {
     return `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
   }
 }
+
+export function validatePasswordConfirmation(
+  password: string,
+  confirmation: string,
+): string | undefined {
+  if (!confirmation) return 'Repite tu contraseña.';
+  if (confirmation !== password) return 'Las contraseñas no coinciden.';
+}

@@ -1,11 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Check, ShieldX } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { AccessibilityInfo, Text, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { useNow } from '@/hooks/use-now';
-import { formatElapsed, formatTime, type ScanResultParams } from '@/scan/format';
+import { Notice } from '@/components/notice';
+import { formatTime, type ScanResultParams } from '@/scan/format';
+import { colors } from '@/theme';
 
 // Una vibración corta confirma; tres largas alertan aunque no se mire la pantalla
 const VIBRATION = {
@@ -14,97 +16,96 @@ const VIBRATION = {
 };
 
 export default function ScanResultScreen() {
-  const { kind, medicationName, timestamp, offline } =
-    useLocalSearchParams<ScanResultParams>();
+  const { kind, medicationName, timestamp, offline } = useLocalSearchParams<ScanResultParams>();
   const duplicate = kind === 'duplicate';
-  const now = useNow(duplicate ? 15000 : null);
+  const savedOffline = offline === '1';
 
   useEffect(() => {
     Vibration.vibrate(VIBRATION[duplicate ? 'duplicate' : 'saved']);
     AccessibilityInfo.announceForAccessibility(
       duplicate
-        ? `Alerta: ya tomaste ${medicationName} a las ${formatTime(timestamp)}. No lo tomes de nuevo.`
-        : `Toma registrada: ${medicationName} a las ${formatTime(timestamp)}.`,
+        ? `Escaneo duplicado: ${medicationName} ya se registró a las ${formatTime(timestamp)}. No se guardó una toma nueva.`
+        : `Dosis registrada: ${medicationName} a las ${formatTime(timestamp)}.`,
     );
     return () => Vibration.cancel();
   }, [duplicate, medicationName, timestamp]);
 
   return (
-    <SafeAreaView className={`flex-1 ${duplicate ? 'bg-red-600' : 'bg-green-600'}`}>
-      <View className="flex-1 justify-between px-6 py-10">
-        <View className="flex-1 items-center justify-center gap-6">
-          <View className="h-28 w-28 items-center justify-center rounded-full bg-white/20">
-            <Text className="text-6xl font-bold text-white">{duplicate ? '!' : '✓'}</Text>
-          </View>
+    <SafeAreaView className="flex-1 bg-bg">
+      {duplicate ? (
+        <Notice
+          tone="danger"
+          title="Escaneo Duplicado"
+          description="Esta dosis ya fue registrada hace menos de un minuto. No se guardó una toma nueva."
+        />
+      ) : (
+        <Notice
+          tone="success"
+          title={savedOffline ? 'Dosis guardada sin conexión' : 'Dosis registrada con éxito'}
+          description={
+            savedOffline
+              ? 'Se enviará a tu historial en cuanto vuelva la conexión.'
+              : 'La toma se guardó correctamente en tu historial.'
+          }
+        />
+      )}
 
-          <Text
-            accessibilityRole="header"
-            className="text-center text-4xl font-bold text-white"
-          >
-            {duplicate ? '¡Alto! Ya la tomaste' : 'Toma registrada'}
-          </Text>
-
-          <Text className="text-center text-2xl font-semibold text-white">
-            {medicationName}
-          </Text>
-
-          {duplicate ? (
-            <View className="items-center gap-2">
-              <Text className="text-center text-lg text-white">
-                Última toma a las {formatTime(timestamp)}
-              </Text>
-              <Text className="text-center text-lg text-white/90">
-                ({formatElapsed(timestamp, now)})
-              </Text>
-              <View className="mt-4 rounded-2xl bg-white px-5 py-4">
-                <Text className="text-center text-lg font-semibold text-red-700">
-                  No tomes otra dosis. Si tienes dudas, consulta a tu médico.
-                </Text>
-              </View>
-            </View>
-          ) : (
-            <Text className="text-center text-lg text-white">
-              a las {formatTime(timestamp)}
-            </Text>
-          )}
-        </View>
-
-        <View className="gap-3">
-          {offline === '1' && (
-            <View className="rounded-2xl bg-black/20 px-4 py-3">
-              <Text className="text-center text-base text-white">
-                Guardado sin conexión. Se enviará solo cuando vuelva la conexión.
-              </Text>
-            </View>
-          )}
-          <ResultButton title="Listo" onPress={() => router.dismissTo('/')} />
-          <ResultButton
-            title="Escanear otro"
-            variant="outline"
-            onPress={() => router.replace('/scan')}
-          />
-        </View>
+      <View className="flex-1 items-center justify-center px-6">
+        {duplicate ? <Blocked medicationName={medicationName} /> : (
+          <Registered medicationName={medicationName} timestamp={timestamp} />
+        )}
       </View>
+
+      {/* La alerta de duplicado no lleva botón: se sale con «atrás» */}
+      {!duplicate && (
+        <View className="px-6 pb-4">
+          <Button title="Ver historial de tomas" onPress={() => router.replace('/history')} />
+        </View>
+      )}
     </SafeAreaView>
   );
 }
 
-function ResultButton({
-  title,
-  onPress,
-  variant = 'solid',
-}: {
-  title: string;
-  onPress: () => void;
-  variant?: 'solid' | 'outline';
-}) {
-  const solid = variant === 'solid';
+function Registered({ medicationName, timestamp }: { medicationName: string; timestamp: string }) {
   return (
-    <Button
-      title={title}
-      onPress={onPress}
-      className={solid ? 'bg-white' : 'border-2 border-white bg-transparent'}
-      textClassName={solid ? 'text-slate-900' : 'text-white'}
-    />
+    <View className="items-center">
+      <View
+        className="h-40 w-40 items-center justify-center rounded-full border-[3px] border-neon bg-surface"
+        style={{ boxShadow: `0px 0px 26px ${colors.neon}26` }}
+      >
+        <Check size={72} color={colors.neon} strokeWidth={5} />
+      </View>
+      <Text
+        accessibilityRole="header"
+        className="mt-9 text-center font-inter-bold text-[31px] leading-[37.2px] tracking-[-1px] text-white"
+      >
+        ¡Dosis Registrada!
+      </Text>
+      <Text className="mt-3 text-center font-inter text-sm leading-5 text-muted">
+        {medicationName} · guardado exitosamente a las {formatTime(timestamp)}
+      </Text>
+    </View>
+  );
+}
+
+function Blocked({ medicationName }: { medicationName: string }) {
+  return (
+    <View className="items-center">
+      <View
+        className="h-[136px] w-[136px] items-center justify-center rounded-full bg-surface"
+        accessibilityLabel="Escudo con una X: acción bloqueada"
+      >
+        <ShieldX size={56} color={colors.danger} strokeWidth={2.5} />
+      </View>
+      <Text
+        accessibilityRole="header"
+        className="mt-7 text-center font-inter-semibold text-[25px] leading-[31.25px] tracking-[-0.6px] text-muted"
+      >
+        Acción Bloqueada
+      </Text>
+      <Text className="mt-2 text-center font-inter text-sm leading-5 text-placeholder">
+        {medicationName}
+      </Text>
+    </View>
   );
 }

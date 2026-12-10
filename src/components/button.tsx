@@ -1,23 +1,17 @@
 import { ActivityIndicator, Pressable, Text } from 'react-native';
 
+import { colors } from '@/theme';
+
 interface ButtonProps {
   title: string;
   onPress: () => void;
   loading?: boolean;
+  // primary: borde y texto cian · secondary: acción menor en gris
   variant?: 'primary' | 'secondary';
-  // Para pantallas con fondo de color, que necesitan otros colores
-  className?: string;
-  textClassName?: string;
 }
 
-export function Button({
-  title,
-  onPress,
-  loading = false,
-  variant = 'primary',
-  className,
-  textClassName,
-}: ButtonProps) {
+// Botón del diseño: sin relleno, 56 px de alto y radio de 14 px
+export function Button({ title, onPress, loading = false, variant = 'primary' }: ButtonProps) {
   const primary = variant === 'primary';
   return (
     <Pressable
@@ -25,16 +19,16 @@ export function Button({
       disabled={loading}
       accessibilityRole="button"
       accessibilityState={{ busy: loading, disabled: loading }}
-      className={`items-center rounded-xl px-5 py-3.5 active:opacity-80 ${
-        className ?? (primary ? 'bg-slate-900' : 'border border-slate-300 bg-white')
+      className={`h-14 items-center justify-center rounded-[14px] border px-5 active:bg-cyan/10 ${
+        primary ? 'border-cyan' : 'border-field'
       } ${loading ? 'opacity-60' : ''}`}
     >
       {loading ? (
-        <ActivityIndicator color={primary ? '#fff' : '#0f172a'} />
+        <ActivityIndicator color={primary ? colors.cyan : colors.muted} />
       ) : (
         <Text
-          className={`text-base font-semibold ${
-            textClassName ?? (primary ? 'text-white' : 'text-slate-900')
+          className={`font-inter-semibold text-[15px] leading-5 ${
+            primary ? 'text-cyan' : 'text-muted'
           }`}
         >
           {title}

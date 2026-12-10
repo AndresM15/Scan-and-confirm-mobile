@@ -37,6 +37,15 @@ export async function saveTag(
   );
 }
 
+// Medicamentos del usuario: los tags que ya vinculó, del más antiguo al más nuevo
+export async function listTags(db: SQLiteDatabase, userId: string): Promise<KnownTag[]> {
+  const rows = await db.getAllAsync<{ nfc_tag_id: string; medication_name: string }>(
+    'SELECT nfc_tag_id, medication_name FROM tags WHERE user_id = ? ORDER BY created_at',
+    userId,
+  );
+  return rows.map((row) => ({ nfcTagId: row.nfc_tag_id, medicationName: row.medication_name }));
+}
+
 // "  ibuprofeno   400 " -> "ibuprofeno 400": el backend compara el nombre exacto
 // para detectar la doble toma, así que se guarda siempre igual
 export function normalizeMedicationName(name: string): string {
