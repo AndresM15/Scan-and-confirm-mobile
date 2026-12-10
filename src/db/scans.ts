@@ -130,3 +130,23 @@ export async function findRecentDose(
   );
   return row ? toEvent(row) : null;
 }
+
+// Tomas hechas sin conexión que aún no llegan al backend, desde una fecha.
+// Las dobles tomas detectadas en el teléfono no cuentan como toma.
+export async function pendingDosesSince(
+  db: SQLiteDatabase,
+  userId: string,
+  sinceIso: string,
+): Promise<ScanEvent[]> {
+  const rows = await db.getAllAsync<ScanRow>(
+    `SELECT client_event_id, nfc_tag_id, medication_name, client_timestamp
+     FROM scans
+     WHERE user_id = ? AND sync_status = 'pending'
+       AND (outcome IS NULL OR outcome = 'TAKEN')
+       AND client_timestamp >= ?
+     ORDER BY client_timestamp`,
+    userId,
+    sinceIso,
+  );
+  return rows.map(toEvent);
+}
