@@ -1,10 +1,12 @@
 import '../../global.css';
 
 import { Stack } from 'expo-router';
+import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/auth/auth-context';
+import { DATABASE_NAME, migrate } from '@/db/database';
 
 function RootNavigator() {
   const { isLoading, isSignedIn } = useAuth();
@@ -22,6 +24,7 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="scan" />
       </Stack.Protected>
       <Stack.Protected guard={!isSignedIn}>
         <Stack.Screen name="login" />
@@ -33,9 +36,11 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <RootNavigator />
-      <StatusBar style="dark" />
-    </AuthProvider>
+    <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
+      <AuthProvider>
+        <RootNavigator />
+        <StatusBar style="dark" />
+      </AuthProvider>
+    </SQLiteProvider>
   );
 }

@@ -23,6 +23,8 @@ npx expo run:android --device
 
 Para entrar puedes usar el usuario demo del seed del backend (ver `prisma/seed.ts`) o crear una cuenta desde la app. La sesión se guarda cifrada en el dispositivo y se cierra sola cuando el token vence.
 
+El emulador no tiene NFC: en modo desarrollo la pantalla "Registrar toma" muestra botones para simular el escaneo de dos tags de prueba. La primera vez que se escanea un tag, la app pide el nombre del medicamento y lo recuerda.
+
 ### Día a día
 
 ```bash
@@ -49,6 +51,9 @@ src/
 ├── api/        # Cliente HTTP, tipos y llamadas al backend
 ├── auth/       # Sesión (login, registro, token guardado)
 ├── components/ # Componentes reutilizables
+├── db/         # SQLite local (tags conocidos) y sus migraciones
+├── nfc/        # Lectura de tags NFC
+├── scan/       # Datos de cada escaneo (clientEventId, hora)
 └── config/     # Variables de entorno
 ```
 

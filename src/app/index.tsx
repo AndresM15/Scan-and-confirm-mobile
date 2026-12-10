@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -49,8 +50,9 @@ export default function HomeScreen() {
         </View>
 
         <View className="gap-3">
+          <Button title="Registrar toma" onPress={() => router.push('/scan')} />
           <Button title="Probar conexión" onPress={retry} variant="secondary" />
-          <Button title="Cerrar sesión" onPress={signOut} />
+          <Button title="Cerrar sesión" onPress={signOut} variant="secondary" />
         </View>
       </View>
     </SafeAreaView>
