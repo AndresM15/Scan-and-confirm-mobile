@@ -1,0 +1,45 @@
+# CI: revisa tipos, lint y pruebas en cada PR hacia QA.
+# El job "Tipos, lint y pruebas" se puede marcar como check obligatorio para hacer merge en QA.
+name: CI
+
+on:
+  pull_request:
+    branches: [QA]
+  push:
+    branches: [QA]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck-lint-test:
+    name: Tipos, lint y pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # La app exige la URL del backend; en CI no se llama a ningún servidor
+    env:
+      EXPO_PUBLIC_API_URL: http://backend.test
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Instalar Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Pruebas
+        run: npm test -- --ci
