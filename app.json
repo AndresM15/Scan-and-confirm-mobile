@@ -33,7 +33,8 @@
         }
       ],
       "expo-sqlite",
-      "expo-font"
+      "expo-font",
+      "expo-secure-store"
     ],
     "scheme": "scanandconfirm",
     "experiments": {

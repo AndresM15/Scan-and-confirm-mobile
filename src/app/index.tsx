@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { checkBackend, type BackendStatus } from '@/api/health';
-import { env } from '@/config/env';
+import { useAuth } from '@/auth/auth-context';
+import { Button } from '@/components/button';
 
-// Pantalla temporal: confirma que la app arranca y llega al backend. Se
-// reemplazará por el login y el inicio en las siguientes fases.
-export default function Index() {
+// Inicio temporal: se reemplazará por el estado del día en la fase 6
+export default function HomeScreen() {
+  const { user, signOut } = useAuth();
   const [status, setStatus] = useState<BackendStatus | null>(null);
 
   useEffect(() => {
@@ -26,29 +27,31 @@ export default function Index() {
   }, []);
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <View className="flex-1 items-center justify-center gap-4 px-6">
-        <Text className="text-3xl font-bold text-slate-900">Scan & Confirm</Text>
-        <Text className="text-center text-slate-500">{env.apiUrl}</Text>
-
-        {status === null ? (
-          <ActivityIndicator />
-        ) : status.ok ? (
-          <Text className="text-lg font-semibold text-green-700">
-            Conectado al backend
+    <SafeAreaView className="flex-1 bg-slate-50">
+      <View className="flex-1 justify-center gap-6 px-6">
+        <View className="gap-1">
+          <Text className="text-base text-slate-500">Hola,</Text>
+          <Text className="text-3xl font-bold text-slate-900">
+            {user?.name ?? user?.email}
           </Text>
-        ) : (
-          <Text className="text-center text-lg font-semibold text-red-700">
-            {status.reason}
-          </Text>
-        )}
+        </View>
 
-        <Pressable
-          onPress={retry}
-          className="rounded-xl bg-slate-900 px-5 py-3 active:opacity-80"
-        >
-          <Text className="font-semibold text-white">Probar de nuevo</Text>
-        </Pressable>
+        <View className="flex-row items-center gap-2">
+          {status === null ? (
+            <ActivityIndicator />
+          ) : (
+            <Text
+              className={`font-semibold ${status.ok ? 'text-green-700' : 'text-red-700'}`}
+            >
+              {status.ok ? 'Conectado al backend' : status.reason}
+            </Text>
+          )}
+        </View>
+
+        <View className="gap-3">
+          <Button title="Probar conexión" onPress={retry} variant="secondary" />
+          <Button title="Cerrar sesión" onPress={signOut} />
+        </View>
       </View>
     </SafeAreaView>
   );

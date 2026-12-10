@@ -21,7 +21,7 @@ npx expo run:android --device
 
 `EXPO_PUBLIC_API_URL` debe usar la IP de tu computador en la red local (macOS: `ipconfig getifaddr en0`), no `localhost`. El celular y el computador deben estar en la misma red Wi-Fi.
 
-La pantalla inicial indica si la app llega al backend.
+Para entrar puedes usar el usuario demo del seed del backend (ver `prisma/seed.ts`) o crear una cuenta desde la app. La sesión se guarda cifrada en el dispositivo y se cierra sola cuando el token vence.
 
 ### Día a día
 
@@ -45,9 +45,11 @@ Instala paquetes siempre con `npx expo install <paquete>`, no con `npm install <
 
 ```
 src/
-├── app/      # Pantallas (Expo Router): cada archivo es una ruta
-├── api/      # Llamadas al backend
-└── config/   # Variables de entorno
+├── app/        # Pantallas (Expo Router): cada archivo es una ruta
+├── api/        # Cliente HTTP, tipos y llamadas al backend
+├── auth/       # Sesión (login, registro, token guardado)
+├── components/ # Componentes reutilizables
+└── config/     # Variables de entorno
 ```
 
 ## Flujo de Trabajo y Ramas 
