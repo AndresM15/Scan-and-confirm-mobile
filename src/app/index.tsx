@@ -1,3 +1,4 @@
+import { useNetInfo } from '@react-native-community/netinfo';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -6,12 +7,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { checkBackend, type BackendStatus } from '@/api/health';
 import { useAuth } from '@/auth/auth-context';
 import { Button } from '@/components/button';
+import { useSync } from '@/scan/sync-context';
 
 // Inicio temporal: se reemplazará por el estado del día en la fase 6
 export default function HomeScreen() {
   const { user, signOut } = useAuth();
-  const [status, setStatus] = useState<BackendStatus | null>(null);
+  const { pendingCount, isSyncing, syncNow } = useSync();
+  const [backend, setStatus] = useState<BackendStatus | null>(null);
+  const { isConnected } = useNetInfo();
 
+  // Se vuelve a comprobar cada vez que cambia la conexión del teléfono
   useEffect(() => {
     let active = true;
     checkBackend().then((result) => {
@@ -20,7 +25,11 @@ export default function HomeScreen() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isConnected]);
+
+  // Sin red no hace falta preguntarle al backend
+  const status: BackendStatus | null =
+    isConnected === false ? { ok: false, reason: 'Sin conexión a internet.' } : backend;
 
   const retry = useCallback(async () => {
     setStatus(null);
@@ -48,6 +57,22 @@ export default function HomeScreen() {
             </Text>
           )}
         </View>
+
+        {pendingCount > 0 && (
+          <View className="gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+            <Text className="text-amber-900">
+              {pendingCount === 1
+                ? '1 toma guardada sin conexión, pendiente de enviar.'
+                : `${pendingCount} tomas guardadas sin conexión, pendientes de enviar.`}
+            </Text>
+            <Button
+              title="Enviar ahora"
+              variant="secondary"
+              loading={isSyncing}
+              onPress={() => void syncNow()}
+            />
+          </View>
+        )}
 
         <View className="gap-3">
           <Button title="Registrar toma" onPress={() => router.push('/scan')} />

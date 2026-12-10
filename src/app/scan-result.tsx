@@ -13,7 +13,7 @@ const VIBRATION = {
 };
 
 export default function ScanResultScreen() {
-  const { kind, medicationName, timestamp } =
+  const { kind, medicationName, timestamp, offline } =
     useLocalSearchParams<ScanResultParams>();
   const duplicate = kind === 'duplicate';
   const now = useNow(duplicate ? 15000 : null);
@@ -69,6 +69,13 @@ export default function ScanResultScreen() {
         </View>
 
         <View className="gap-3">
+          {offline === '1' && (
+            <View className="rounded-2xl bg-black/20 px-4 py-3">
+              <Text className="text-center text-base text-white">
+                Guardado sin conexión. Se enviará solo cuando vuelva la conexión.
+              </Text>
+            </View>
+          )}
           <ResultButton title="Listo" onPress={() => router.dismissTo('/')} />
           <ResultButton
             title="Escanear otro"
